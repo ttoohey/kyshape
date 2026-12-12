@@ -1,0 +1,37 @@
+exports[`paginate > fetches page 1 1`] = `
+[
+  {
+    "sql": "select count(*) as \\"total\\" from (select * from \\"person\\" where \\"id\\" < $1) as \\"t\\"",
+    "parameters": [
+      4
+    ]
+  },
+  {
+    "sql": "select * from \\"person\\" where \\"id\\" < $1 order by \\"id\\" limit $2 offset $3",
+    "parameters": [
+      4,
+      2,
+      0
+    ]
+  }
+]
+`;
+
+exports[`paginate > fetches page 2 1`] = `
+[
+  {
+    "sql": "select count(*) as \\"total\\" from (select * from \\"person\\" where \\"id\\" < $1) as \\"t\\"",
+    "parameters": [
+      4
+    ]
+  },
+  {
+    "sql": "select * from \\"person\\" where \\"id\\" < $1 order by \\"id\\" limit $2 offset $3",
+    "parameters": [
+      4,
+      2,
+      2
+    ]
+  }
+]
+`;

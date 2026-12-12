@@ -1,0 +1,35 @@
+exports[`all > applies an offset 1`] = `
+[
+  {
+    "sql": "select * from \\"person\\" where \\"id\\" < $1 order by \\"id\\" limit $2 offset $3",
+    "parameters": [
+      4,
+      2,
+      1
+    ]
+  }
+]
+`;
+
+exports[`all > limits the result set 1`] = `
+[
+  {
+    "sql": "select * from \\"person\\" where \\"id\\" < $1 order by \\"id\\" limit $2",
+    "parameters": [
+      4,
+      2
+    ]
+  }
+]
+`;
+
+exports[`all > lists persons 1`] = `
+[
+  {
+    "sql": "select * from \\"person\\" where \\"id\\" < $1 order by \\"id\\"",
+    "parameters": [
+      4
+    ]
+  }
+]
+`;

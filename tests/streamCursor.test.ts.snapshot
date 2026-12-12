@@ -1,0 +1,76 @@
+exports[`streamCursor > can customize orderBy expressions 1`] = `
+[
+  {
+    "sql": "select *, \\"last_name\\" as \\"__stream_cursor_0\\", \\"first_name\\" as \\"__stream_cursor_1\\", \\"person\\".\\"id\\" as \\"__stream_cursor_2\\" from \\"person\\" where \\"id\\" < $1 order by \\"last_name\\" desc nulls first, \\"first_name\\" asc nulls last, \\"person\\".\\"id\\" asc limit $2",
+    "parameters": [
+      3,
+      1000
+    ]
+  }
+]
+`;
+
+exports[`streamCursor > can start at a specified point 1`] = `
+[
+  {
+    "sql": "select *, \\"id\\" as \\"__stream_cursor_0\\" from \\"person\\" where \\"id\\" < $1 and \\"id\\" > $2 order by \\"id\\" asc limit $3",
+    "parameters": [
+      3,
+      1,
+      1000
+    ]
+  }
+]
+`;
+
+exports[`streamCursor > can stream in batch size of one 1`] = `
+[
+  {
+    "sql": "select *, \\"id\\" as \\"__stream_cursor_0\\" from \\"person\\" where \\"id\\" < $1 order by \\"id\\" asc limit $2",
+    "parameters": [
+      3,
+      1
+    ]
+  },
+  {
+    "sql": "select *, \\"id\\" as \\"__stream_cursor_0\\" from \\"person\\" where \\"id\\" < $1 and \\"id\\" > $2 order by \\"id\\" asc limit $3",
+    "parameters": [
+      3,
+      1,
+      1
+    ]
+  },
+  {
+    "sql": "select *, \\"id\\" as \\"__stream_cursor_0\\" from \\"person\\" where \\"id\\" < $1 and \\"id\\" > $2 order by \\"id\\" asc limit $3",
+    "parameters": [
+      3,
+      2,
+      1
+    ]
+  }
+]
+`;
+
+exports[`streamCursor > can use a composite index 1`] = `
+[
+  {
+    "sql": "select *, \\"created_at\\" as \\"__stream_cursor_0\\", \\"id\\" as \\"__stream_cursor_1\\" from \\"person\\" where \\"id\\" < $1 order by \\"created_at\\" asc, \\"id\\" asc limit $2",
+    "parameters": [
+      3,
+      1000
+    ]
+  }
+]
+`;
+
+exports[`streamCursor > streams persons by id 1`] = `
+[
+  {
+    "sql": "select *, \\"id\\" as \\"__stream_cursor_0\\" from \\"person\\" where \\"id\\" < $1 order by \\"id\\" asc limit $2",
+    "parameters": [
+      3,
+      1000
+    ]
+  }
+]
+`;

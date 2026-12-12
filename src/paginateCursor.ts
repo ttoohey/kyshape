@@ -25,10 +25,20 @@ type PaginateCursorOptions<TColumn, TCursor, C extends boolean | undefined> = {
 } & (C extends boolean ? { withTotalCount: C } : { withTotalCount?: never }) &
   ({
     limit: number;
-    strategy?: "forward" | "reverse";
+    withRowCompare?: boolean;
   } & (
-    | { cursor: string | null | undefined; key?: never }
-    | { key: TCursor | null | undefined; cursor?: never }
+    | {
+        cursor:
+          | { next: string; previous?: never }
+          | { next?: never; previous: string };
+        key?: never;
+      }
+    | {
+        key:
+          | { next: TCursor; previous?: never }
+          | { next?: never; previous: TCursor };
+        cursor?: never;
+      }
     | { key?: never; cursor?: never }
   ));
 
@@ -47,10 +57,12 @@ type SingleKeyFn<DB, TB extends keyof DB, T> = {
    * @param options.orderBy.toCursor Convert from database type to JSON-compatible value for encoding in cursor string
    * @param options.orderBy.fromCursor Convert from JSON-compatible value to database type for decoding cursor string
    * @param options.limit Count of records to fetch
-   * @param options.strategy Set the direction of search
-   * @param options.cursor Opaque reference cursor for the page
-   * @param options.key Raw reference cursor for the page
+   * @param options.cursor.next Opaque reference cursor (forward direction)
+   * @param options.cursor.previous Opaque reference cursor (reverse direction)
+   * @param options.key.next Raw reference cursor (forward direction)
+   * @param options.key.previous Raw reference cursor (reverse direction)
    * @param options.withTotalCount Enable extra query to fetch total count of records matching query
+   * @param options.withRowCompare Enable row-wise comparison in SQL query (default: true)
    *
    * @returns The list of items for the page along with meta data with next/previous links
    * - `items`: array of records fetched and transformed
@@ -77,11 +89,20 @@ type SingleKeyFn<DB, TB extends keyof DB, T> = {
    * non-composite index it will be the type of the index's column. For a
    * composite index it will be a tuple of the index's column types.
    *
+   * Use `options.cursor.next` or `options.key.next` to navigate forward through
+   * the result set. Use `options.cursor.previous` or `options.key.previous`1 to
+   * navigate backwards through the resolut set.
+   *
    * If the `options.withTotalCount` flag is set the `meta` data will include
    * `totalCount` (the total number of rows matching the query), and
    * `totalPages` (the total number of pages in the results). The default is
    * `false` since keyset pagination is typically used for efficiency and adding
    * an extra query to calculate the total number records is rarely required.
+   *
+   * The `options.withRowCompare` flag enables the use of row-wise comparison logic
+   * (eg `WHERE (col1, col2) < ($1, $2)`). This is typically a more efficient SQL
+   * query. Disable if the database dialect doesn't support row-wise comparison.
+   * When enabled, the logic will be automatically used if possible.
    *
    * @example
    *
@@ -100,21 +121,20 @@ type SingleKeyFn<DB, TB extends keyof DB, T> = {
    *   const nextPage = await findPerson().paginateCursor({
    *     orderBy: "id",
    *     limit: 50,
-   *     cursor: meta.nextCursor,
+   *     cursor: { next: meta.nextCursor },
    *   });
    *   // OR: using `key` instead of `cursor`
    *   const nextPage = await findPerson().paginateCursor({
    *     orderBy: "id",
    *     limit: 50,
-   *     key: meta.nextKey,
+   *     key: { next: meta.nextKey },
    *   });
    *
    *   // back to the previous page
    *   const previousPage = await findPerson().paginateCursor({
    *     orderBy: "id",
    *     limit: 50,
-   *     strategy: 'reverse',
-   *     cursor: nextPage.meta.previousCursor,
+   *     cursor: { previous: nextPage.meta.previousCursor },
    *   });
    * }
    *
@@ -308,9 +328,13 @@ export function paginateCursor<DB, TB extends keyof DB, O, T>(
           >
         : never),
   >(options: PaginateCursorOptions<TColumn, TCursor, boolean>) {
-    const isReverse = options.strategy === "reverse";
+    const isReverse =
+      options.cursor?.previous !== undefined ||
+      options.key?.previous !== undefined;
     const limit = options.limit;
-    const cursor = options.cursor;
+    // const cursor = options.cursor?.next ?? options.cursor?.previous;
+    const optCursor = options.cursor?.next ?? options.cursor?.previous;
+    const optKey = (options.key?.next ?? options.key?.previous)!;
     const isComposite = Array.isArray(options.orderBy);
     const columnsConfig = isComposite
       ? (options.orderBy as readonly ColumnConfig<DB, TB>[])
@@ -319,9 +343,9 @@ export function paginateCursor<DB, TB extends keyof DB, O, T>(
     const columns = columnsConfig.map((cc) =>
       typeof cc === "string" ? cc : cc.column,
     );
-    const directions: Direction[] = columnsConfig.map((cc) =>
-      typeof cc === "string" ? "asc" : (cc.direction ?? "asc"),
-    );
+    const directions: Direction[] = columnsConfig
+      .map((cc) => (typeof cc === "string" ? "asc" : (cc.direction ?? "asc")))
+      .map((d) => (isReverse ? (d === "asc" ? "desc" : "asc") : d));
     const nulls: Nulls[] = columnsConfig.map((cc) =>
       typeof cc === "string" ? "never" : (cc.nulls ?? "never"),
     );
@@ -344,13 +368,13 @@ export function paginateCursor<DB, TB extends keyof DB, O, T>(
         q
           .$call(buildCompositeOrderBy(columns, directions, nulls))
           .$if(options.key !== undefined, (q) => {
-            const cursor = options.key! as ExtractTupleTypes<DB, TB, any[]>;
+            const cursor = optKey as ExtractTupleTypes<DB, TB, any[]>;
             return q.where((eb) =>
               buildCompositeWhere(eb, columns, directions, nulls, cursor),
             );
           })
           .$if(options.cursor !== undefined, (q) => {
-            const cursor = parseCursorKey(columnsConfig, options.cursor!);
+            const cursor = parseCursorKey(columnsConfig, optCursor!);
             return q.where((eb) =>
               buildCompositeWhere(eb, columns, directions, nulls, cursor),
             );
@@ -359,14 +383,14 @@ export function paginateCursor<DB, TB extends keyof DB, O, T>(
       .$if(!isComposite, (q) =>
         q
           .$call(buildCompositeOrderBy(columns, directions, nulls))
-          .$if(options.key !== undefined, (q) => {
-            const cursor = [options.key!];
+          .$if(optKey !== undefined, (q) => {
+            const cursor = [optKey!];
             return q.where((eb) =>
               buildCompositeWhere(eb, columns, directions, nulls, cursor),
             );
           })
-          .$if(options.cursor !== undefined, (q) => {
-            const cursor = parseCursorKey(columnsConfig, options.cursor!);
+          .$if(optCursor !== undefined, (q) => {
+            const cursor = parseCursorKey(columnsConfig, optCursor!);
             return q.where((eb) =>
               buildCompositeWhere(eb, columns, directions, nulls, cursor),
             );
@@ -379,10 +403,10 @@ export function paginateCursor<DB, TB extends keyof DB, O, T>(
         items.reverse();
       }
       const hasNextCursor =
-        (isReverse && cursor !== undefined) ||
+        (isReverse && optCursor !== undefined) ||
         (!isReverse && itemsPlusOne.length > limit);
       const hasPreviousCursor =
-        (!isReverse && cursor !== undefined) ||
+        (!isReverse && optCursor !== undefined) ||
         (isReverse && itemsPlusOne.length > limit);
       const firstRow = items.at(0);
       const lastRow = items.at(-1);

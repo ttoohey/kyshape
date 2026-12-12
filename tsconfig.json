@@ -1,9 +1,8 @@
 {
-  "extends": "@tsconfig/node26/tsconfig.json",
+  "extends": "./tsconfig.build.json",
   "compilerOptions": {
-    "declaration": true,
-    "rootDir": "./src",
-    "outDir": "./lib"
+    "rootDir": ".",
+    "customConditions": ["development"]
   },
-  "include": ["./src/**/*.ts"]
+  "include": ["./dev/**/*.ts", "./src/**/*.ts", "./tests/**/*.test.ts"]
 }

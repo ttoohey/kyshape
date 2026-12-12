@@ -35,7 +35,7 @@ function findPerson(criteria?: number | object) {
 const person = await findPerson(id).first();
 
 // get a list of records
-const persons = await findPerson({ keyword }).all(50);
+const persons = await findPerson({ keyword }).all({ limit: 50 });
 
 // stream results
 for await (const person of findPerson().stream()) {
@@ -50,15 +50,15 @@ See [extending](/doc/extending/readme.md),
 ```ts
 // chaining
 const person = await findPerson(id)
-  .shape(addPets(findPet()))
-  .shape(addMother(findPerson()))
+  .shape(withPets())
+  .shape(withMother())
   .first();
 person.pets satisfies Pet[];
 person.mother satisfies Person | null;
 
 // nesting
 const pet = await findPet(id)
-  .shape(addOwner(findPerson().shape(addMother(findPerson()))))
+  .shape(withOwner(findPerson().shape(withMother())))
   .first();
 pet.owner satisfies Person;
 pet.owner.mother satisfies Person;
@@ -217,10 +217,10 @@ are defined in a repository collection and used to compose a complex
 query builder and post-query transformations in one step.
 
 ```ts
-function addPetsToPerson<PetO, PetT>(
-  petShape: ShapeFrom<DB, "pet", PetO, PetT>,
+function withPets<PetO = Pet, PetT = PetO>(
+  petShape = findPet() as ShapeFor<Database, "pet", PetO, PetT>,
 ) {
-  return <O, T>(personBuilder: BuilderFrom<DB, "person", O, T>) =>
+  return <O, T>(personBuilder: BuilderFor<Database, "person", O, T>) =>
     personBuilder
       .build((query) =>
         query.select(({ ref }) =>
@@ -233,17 +233,17 @@ function addPetsToPerson<PetO, PetT>(
           ).as("pets"),
         ),
       )
-      .transform(({ pets, ...rest }) => ({
-        ...rest,
-        pets: pets.map((pet) =>
-          petShape.shape.applyTransform(petFromJson(pet) as PetO),
+      .transform((data) => ({
+        ...data,
+        pets: data.pets.map((pet) =>
+          petShape.shape.applyTransform(hydratePet(pet) as PetO),
         ),
       }));
 }
 
 const person = await findPerson()
-  /* 👇 apply the addPetsToPerson() operator to the "Person" KyShape instance */
-  .shape(addPetsToPerson(findPet()))
+  /* 👇 apply the withPets() operator to the "Person" KyShape instance */
+  .shape(withPets())
   .first();
 ```
 
@@ -254,10 +254,10 @@ be chained to form complex database queries.
 
 ```ts
 const person = await findPerson()
-  /* 👇 apply the addPetsToPerson() operator to the "Person" KyShape instance */
-  .shape(addPetsToPerson(findPet()))
-  /* 👇 also apply the addOrdersToPerson() operator */
-  .shape(addOrdersToPerson(findOrder()))
+  /* 👇 apply the withPets() operator to the "Person" KyShape instance */
+  .shape(withPets())
+  /* 👇 also apply the wothOrders() operator */
+  .shape(withOrders())
   .first();
 ```
 
@@ -268,13 +268,12 @@ instances themselves, it's possible to create a nested heirarchy query.
 
 ```ts
 const person = await findPerson()
-  /* 👇 apply the addPetsToPerson() operator to the "Person" KyShape instance */
+  /* 👇 apply the withPets() operator to the "Person" KyShape instance */
   .shape(
-    addPetsToPerson(
-      findPet()
-        /* 👇 apply the addVaccinationHistoryToPet() operator to the child
-              "Pet" KyShape instance */
-        .shape(addVaccinationHistoryToPet(findVaccinationHistory())),
+    withPets(
+      /* 👇 apply the withVaccinationHistory() operator to the child
+          "Pet" KyShape instance */
+      findPet().shape(withVaccinationHistory()),
     ),
   )
   .first();
@@ -308,10 +307,10 @@ The `kysely` query builder.
 Used in _operator_ functions to extend a query builder.
 
 ```ts
-function addPetsToPerson<PetO, PetT>(
-  petShape: ShapeFrom<DB, "pet", PetO, PetT>,
+function withPets<PetO = Pet, PetT = PetO>(
+  petShape = findPet() as ShapeFor<Database, "pet", PetO, PetT>,
 ) {
-  return <O, T>(personBuilder: BuilderFrom<DB, "person", O, T>) =>
+  return <O, T>(personBuilder: BuilderFor<Database, "person", O, T>) =>
     personBuilder
       .build((query) =>
         query.select(({ ref }) =>
@@ -325,10 +324,10 @@ function addPetsToPerson<PetO, PetT>(
           ).as("pets"),
         ),
       )
-      .transform(({ pets, ...rest }) => ({
-        ...rest,
-        pets: pets.map((pet) =>
-          petShape.shape.applyTransform(petFromJson(pet) as PetO),
+      .transform((data) => ({
+        ...data,
+        pets: data.pets.map((pet) =>
+          petShape.shape.applyTransform(hydratePet(pet) as PetO),
         ),
       }));
 }
@@ -341,10 +340,10 @@ Apply the `KyShape` instance post-query transformation to a record.
 Use in _operator_ functions to allow nested transformations.
 
 ```ts
-function addPetsToPerson<PetO, PetT>(
-  petShape: ShapeFrom<DB, "pet", PetO, PetT>,
+function withPets<PetO = Pet, PetT = PetO>(
+  petShape = findPet() as ShapeFor<Database, "pet", PetO, PetT>,
 ) {
-  return <O, T>(personBuilder: BuilderFrom<DB, "person", O, T>) =>
+  return <O, T>(personBuilder: BuilderFor<Database, "person", O, T>) =>
     personBuilder
       .build((query) =>
         query.select(({ ref }) =>
@@ -357,13 +356,13 @@ function addPetsToPerson<PetO, PetT>(
           ).as("pets"),
         ),
       )
-      .transform(({ pets, ...rest }) => ({
-        ...rest,
-        pets: pets.map((pet) =>
+      .transform((data) => ({
+        ...data,
+        pets: data.pets.map((pet) =>
           /* 👇 applies the transformer of the "petShape" KyShape instance
                 to hydrate `pet` data to ensure nested queries are properly
                 hydrated */
-          petShape.shape.applyTransform(petFromJson(pet) as PetO),
+          petShape.shape.applyTransform(hydratePet(pet) as PetO),
         ),
       }));
 }
@@ -430,7 +429,7 @@ const person = await findPerson().first();
 
 If the shape's `required` flag is set then the query builder's
 `executeTakeFirstOrThrow()` function is called. This results in a
-guarantee that the item will not be undefined.
+guarantee that the item will not be `undefined`.
 
 ```ts
 function findPerson() {
@@ -458,7 +457,7 @@ function findPerson() {
 const person = await findPerson();
 ```
 
-### `KyShape.all(limit?, offset?)`
+### `KyShape.all({ limit?, offset? }?)`
 
 Retrieve an array of records from the shape instances's underlying query builder.
 
@@ -476,7 +475,7 @@ function findPerson() {
 
 const people = await findPerson()
   /* 👇 fetch the first (up to) 100 "Person" records */
-  .all(100);
+  .all({ limit: 100 });
 ```
 
 ### `KyShape.paginate(options)`
@@ -534,9 +533,8 @@ See `KyShape.paginate()` for an offset pagination alternative.
 - `options.orderBy.toCursor` Convert from database type to JSON-compatible value for encoding in cursor string
 - `options.orderBy.fromCursor` Convert from JSON-compatible value to database type for decoding cursor string
 - `options.limit` Number of records to fetch
-- `options.strategy` Whether getting pages in forward or reverse direction
-- `options.cursor` Opaque reference cursor for the page
-- `options.key` Raw reference cursor for the page
+- `options.cursor.(next | previous)` Opaque reference cursor for the page
+- `options.key.(next | previous)` Raw reference cursor for the page
 - `options.withTotalCount` Enable extra query to fetch total count of records matching query
 
 Returns the list of items for the page along with meta data with next/previous links
@@ -559,9 +557,6 @@ for columns that are non-nullable.
 `options.orderBy` sets the query's `ORDER BY` expression.
 
 `options.limit` must be supplied.
-
-`options.strategy` defines the direction of pagination travel (forward or
-reverse), and the page.
 
 Only one of `options.cursor` or `options.key` may be supplied. The shape
 of `options.key` is dependant on the shape of `options.orderBy`. For a
@@ -590,48 +585,21 @@ await (async () => {
     const nextPage = await findPerson().paginateCursor({
       orderBy: "id",
       limit: 50,
-      cursor: meta.nextCursor,
+      cursor: { next: meta.nextCursor },
     });
     // OR: using `key` instead of `cursor`
     /* 👇 fetch next chunk using raw "id" values */
     const nextPage = await findPerson().paginateCursor({
       orderBy: "id",
       limit: 50,
-      key: meta.nextKey,
+      key: { next: meta.nextKey },
     });
     // back to the previous page
     /* 👇 use reverse strategy to fetch previous chunk */
     const previousPage = await findPerson().paginateCursor({
       orderBy: "id",
       limit: 50,
-      strategy: "reverse",
-      cursor: nextPage.meta.previousCursor,
-    });
-  }
-});
-// reverse streaming
-await (async () => {
-  /* 👇 */
-  const { items, meta } = await findPerson().paginateCursor({
-    orderBy: "id",
-    limit: 50,
-    strategy: "reverse",
-  });
-  if (meta.hasNextCursor) {
-    /* 👇 */
-    const nextPage = await findPerson().paginateCursor({
-      orderBy: "id",
-      limit: 50,
-      strategy: "reverse",
-      cursor: meta.nextCursor,
-    });
-    // back to the previous page
-    /* 👇 */
-    const previousPage = await findPerson().paginateCursor({
-      orderBy: "id",
-      limit: 50,
-      strategy: "reverse",
-      cursor: nextPage.meta.previousCursor,
+      cursor: { previous: nextPage.meta.previousCursor },
     });
   }
 });
@@ -777,7 +745,7 @@ for await (const item of stream) {
 
 ## Helpers
 
-## type `ShapeFrom<DB, TB, O, T>`
+## type `ShapeFor<DB, TB, O, T>`
 
 When creating _operator_ functions which accept a `KyShape` instance, this
 utility type is used.
@@ -795,18 +763,18 @@ has the specified table in scope, but allows passing a query builder with
 joins.
 
 ```ts
-function addPetsToPerson<PetO, PetT>(
+function withPets<PetO = Pet, PetT = PetO>(
   /* 👇 petShape is a KyShape instance where:
      - petShape.shape.query is typed `SelectQueryBuilder<Database, "pet", PetO>`
      - petShape.shape.applyTransform is typed `(data: PetO) => PetT`
    */
-  petShape: ShapeFrom<DB, "pet", PetO, PetT>,
+  petShape = findPet() as ShapeFor<Database, "pet", PetO, PetT>,
 ) {
   //
 }
 ```
 
-## type `BuilderFrom<DB, TB, O, T>`
+## type `BuilderFor<DB, TB, O, T>`
 
 The type used in `KyShape.shape()` callback functions.
 
@@ -815,12 +783,12 @@ type in an application's repositories to allow defining _operator_ functions
 with simplified generic types.
 
 ```ts
-function addPetsToPerson<PetO, PetT>(
-  petShape: ShapeFrom<DB, "pet", PetO, PetT>,
+function withPets<PetO = Pet, PetT = PetO>(
+  petShape = findPet() as ShapeFor<Database, "pet", PetO, PetT>,
 ) {
   /* 👇 personBuilder is specific to the local database schema 
         and must have the "person" table in scope. */
-  return <O, T>(personBuilder: BuilderFrom<DB, "person", O, T>) =>
+  return <O, T>(personBuilder: BuilderFor<Database, "person", O, T>) =>
     personBuilder
       /* query is a `SelectQueryBuilder<Database, "person", O>` query builder instance */
       .build((query) => query)
@@ -829,16 +797,20 @@ function addPetsToPerson<PetO, PetT>(
 }
 ```
 
-## type `JsonFrom<T>`
+## `createHydrator(mappers)`
 
-A utility type to cast a object to a JSON-ified version. Useful when an object
-comes from `jsonArrayFrom()` or `jsonObjectFrom()` queries.
+Utility function to help with type conversion from JSON stringified data to
+the rich types used by the application.
 
 ```ts
-// casts to an object with the same keys as T with non-JSON valid keys replaced
-// with `string`
-type JsonFrom<T>
+export const hydratePerson = createHydrator({
+  created_at: (d: string) => new Date(d),
+});
 ```
+
+Typically used in _operator_ `.transform()` functions to convert the results
+of a `jsonArrayFrom()` or `jsonObjectFrom()` query to the shape of used by
+the application.
 
 ### TODO
 

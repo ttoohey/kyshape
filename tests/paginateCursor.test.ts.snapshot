@@ -1,0 +1,91 @@
+exports[`paginateCursor > accepts a composite key 1`] = `
+[
+  {
+    "sql": "select *, \\"created_at\\" as \\"__paginate_cursor_0\\", \\"id\\" as \\"__paginate_cursor_1\\" from \\"person\\" where \\"id\\" < $1 order by \\"created_at\\" asc, \\"id\\" asc limit $2",
+    "parameters": [
+      4,
+      3
+    ]
+  }
+]
+`;
+
+exports[`paginateCursor > can fetch totals 1`] = `
+[
+  {
+    "sql": "select count(*) as \\"total\\" from (select * from \\"person\\" where \\"id\\" < $1) as \\"t\\"",
+    "parameters": [
+      4
+    ]
+  },
+  {
+    "sql": "select *, \\"id\\" as \\"__paginate_cursor_0\\" from \\"person\\" where \\"id\\" < $1 order by \\"id\\" asc limit $2",
+    "parameters": [
+      4,
+      3
+    ]
+  }
+]
+`;
+
+exports[`paginateCursor > can put nulls first or last 1`] = `
+[
+  {
+    "sql": "select *, \\"last_name\\" as \\"__paginate_cursor_0\\", \\"first_name\\" as \\"__paginate_cursor_1\\", \\"id\\" as \\"__paginate_cursor_2\\" from \\"person\\" where \\"id\\" < $1 order by \\"last_name\\" asc nulls first, \\"first_name\\" asc nulls first, \\"id\\" desc limit $2",
+    "parameters": [
+      4,
+      3
+    ]
+  }
+]
+`;
+
+exports[`paginateCursor > can sort descending 1`] = `
+[
+  {
+    "sql": "select *, \\"id\\" as \\"__paginate_cursor_0\\" from \\"person\\" where \\"id\\" < $1 order by \\"id\\" desc limit $2",
+    "parameters": [
+      4,
+      3
+    ]
+  }
+]
+`;
+
+exports[`paginateCursor > fetches the first page 1`] = `
+[
+  {
+    "sql": "select *, \\"id\\" as \\"__paginate_cursor_0\\" from \\"person\\" where \\"id\\" < $1 order by \\"id\\" asc limit $2",
+    "parameters": [
+      4,
+      3
+    ]
+  }
+]
+`;
+
+exports[`paginateCursor > fetches the next page 1`] = `
+[
+  {
+    "sql": "select *, \\"id\\" as \\"__paginate_cursor_0\\" from \\"person\\" where \\"id\\" < $1 and \\"id\\" > $2 order by \\"id\\" asc limit $3",
+    "parameters": [
+      4,
+      2,
+      3
+    ]
+  }
+]
+`;
+
+exports[`paginateCursor > fetches the previous page 1`] = `
+[
+  {
+    "sql": "select *, \\"id\\" as \\"__paginate_cursor_0\\" from \\"person\\" where \\"id\\" < $1 and \\"id\\" < $2 order by \\"id\\" desc limit $3",
+    "parameters": [
+      4,
+      3,
+      3
+    ]
+  }
+]
+`;

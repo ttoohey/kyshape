@@ -1,0 +1,54 @@
+exports[`first > executes in lazy mode 1`] = `
+[
+  {
+    "sql": "select * from \\"person\\" where \\"id\\" = $1",
+    "parameters": [
+      2
+    ]
+  }
+]
+`;
+
+exports[`first > finds the first required record 1`] = `
+[
+  {
+    "sql": "select * from \\"person\\" where \\"id\\" = $1",
+    "parameters": [
+      1
+    ]
+  }
+]
+`;
+
+exports[`first > returns the first person 1`] = `
+[
+  {
+    "sql": "select * from \\"person\\" where \\"id\\" = $1",
+    "parameters": [
+      1
+    ]
+  }
+]
+`;
+
+exports[`first > returns undefined for a missing record 1`] = `
+[
+  {
+    "sql": "select * from \\"person\\" where \\"id\\" = $1",
+    "parameters": [
+      -1
+    ]
+  }
+]
+`;
+
+exports[`first > throws on a missing required record 1`] = `
+[
+  {
+    "sql": "select * from \\"person\\" where \\"id\\" = $1",
+    "parameters": [
+      -1
+    ]
+  }
+]
+`;

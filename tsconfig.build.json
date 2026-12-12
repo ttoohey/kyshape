@@ -1,0 +1,11 @@
+{
+  "extends": "@tsconfig/node26/tsconfig.json",
+  "compilerOptions": {
+    "lib": ["es2025", "ESNext.Collection", "ESNext.Temporal", "ESNext.Array"],
+    "declaration": true,
+    "rootDir": "./src",
+    "outDir": "./lib",
+    "customConditions": []
+  },
+  "include": ["./src/**/*.ts"]
+}
